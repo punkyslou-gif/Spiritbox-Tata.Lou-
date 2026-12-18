@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tata Lou – Spirit Box</title>
+<style>
+:root{color-scheme:dark;--gold:#d8b56a;--purple:#8e5bb7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#29163b,#09070e 65%);color:#f5edf9;font:16px system-ui,sans-serif;display:grid;place-items:center;padding:18px}
+main{width:min(100%,520px);border:1px solid #79539a;border-radius:22px;padding:24px;background:#100c18eF;box-shadow:0 0 35px #6c3a8b55}
+h1{color:var(--gold);text-align:center;font-size:1.55rem;margin:0 0 5px}p.sub{text-align:center;color:#c7b5d3;margin:0 0 22px}
+.display{border:1px solid #55396d;border-radius:14px;padding:18px;text-align:center;background:#09070e;margin-bottom:16px}
+#freq{font-size:1.8rem;color:var(--gold);font-variant-numeric:tabular-nums}#status{color:#cdbbd8;font-size:.9rem;margin-top:7px}
+.controls{display:flex;gap:12px}button{flex:1;border:0;border-radius:12px;padding:15px 10px;font-weight:800;letter-spacing:.04em;background:var(--gold);color:#21152a}button.stop{background:#493454;color:white}button:disabled{opacity:.45}
+h2{font-size:1rem;color:var(--gold);margin:22px 0 8px}#log{min-height:110px;max-height:230px;overflow:auto;border:1px solid #392746;border-radius:12px;padding:12px;background:#09070e;color:#eee;font-size:.92rem}
+.note{font-size:.78rem;color:#a99bb1;line-height:1.45;margin-top:14px}
+</style></head>
+<body><main>
+<h1>Tata Lou – Spirit Box</h1><p class="sub">Balayage audio · Journal des mots</p>
+<div class="display"><div id="freq">87.5 MHz</div><div id="status">Prête à démarrer</div></div>
+<div class="controls"><button id="start">DÉMARRER</button><button id="stop" class="stop" disabled>ARRÊTER</button></div>
+<h2>Mots reconnus</h2><div id="log" aria-live="polite">Les mots reconnus apparaîtront ici avec leur heure.</div>
+<p class="note">Cette version produit un bruit blanc synthétique et utilise la reconnaissance vocale du navigateur pour transcrire ce que le micro entend. Elle ne capte pas les fréquences FM et ne détecte pas les esprits. Les transcriptions peuvent être erronées. Autorise le microphone lorsque le navigateur le demande. Fonctionne mieux depuis une page HTTPS dans Chrome.</p>
+</main>
+<script>
+let ctx,noise,gain,osc,scanTimer,rec,active=false,f=87.5;
+const freqEl=document.querySelector('#freq'),statusEl=document.querySelector('#status'),logEl=document.querySelector('#log');
+function addWord(t){let d=new Date().toLocaleTimeString('fr-FR');let row=document.createElement('div');row.textContent=`${d} — ${t}`;logEl.prepend(row);try{let a=JSON.parse(localStorage.getItem('tataLouWords')||'[]');a.unshift({time:d,word:t});localStorage.setItem('tataLouWords',JSON.stringify(a.slice(0,100)))}catch(e){}}
+function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)();let n=ctx.sampleRate*2;let b=ctx.createBuffer(1,n,ctx.sampleRate),data=b.getChannelData(0);for(let i=0;i<n;i++)data[i]=Math.random()*2-1;noise=ctx.createBufferSource();noise.buffer=b;noise.loop=true;gain=ctx.createGain();gain.gain.value=.035;noise.connect(gain);gain.connect(ctx.destination);noise.start();osc=ctx.createOscillator();let og=ctx.createGain();og.gain.value=.006;osc.type='sawtooth';osc.frequency.value=95;osc.connect(og);og.connect(ctx.destination);osc.start();}
+function startRecognition(){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){statusEl.textContent='Reconnaissance vocale non prise en charge par ce navigateur.';return}rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=false;rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)addWord(e.results[i][0].transcript)};rec.onerror=e=>{statusEl.textContent='Micro : '+e.error};rec.onend=()=>{if(active){try{rec.start()}catch(e){}}};try{rec.start()}catch(e){statusEl.textContent='Autorise le microphone dans Chrome.'}}
+document.querySelector('#start').onclick=async()=>{if(active)return;active=true;document.querySelector('#start').disabled=true;document.querySelector('#stop').disabled=false;try{startAudio();await ctx.resume();startRecognition();scanTimer=setInterval(()=>{f+=Math.random()*1.8+.4;if(f>108)f=87.5;freqEl.textContent=f.toFixed(1)+' MHz';if(osc)osc.frequency.setTargetAtTime(70+Math.random()*180,ctx.currentTime,.08);},650);statusEl.textContent='Balayage audio en cours';}catch(e){statusEl.textContent='Impossible de démarrer le son : '+e.message;active=false;document.querySelector('#start').disabled=false;document.querySelector('#stop').disabled=true}};
+document.querySelector('#stop').onclick=()=>{active=false;clearInterval(scanTimer);if(rec){rec.onend=null;try{rec.stop()}catch(e){}}if(noise)try{noise.stop()}catch(e){}if(osc)try{osc.stop()}catch(e){}if(ctx)ctx.close();statusEl.textContent='Arrêtée';document.querySelector('#start').disabled=false;document.querySelector('#stop').disabled=true};
+try{JSON.parse(localStorage.getItem('tataLouWords')||'[]').forEach(x=>{let row=document.createElement('div');row.textContent=`${x.time} — ${x.word}`;logEl.append(row)})}catch(e){}
+</script></body></html>
